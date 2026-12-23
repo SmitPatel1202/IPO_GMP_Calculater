@@ -17,6 +17,7 @@ Features:
 import html as html_lib
 import io
 import json
+import logging
 import math
 import os
 import re
@@ -27,8 +28,19 @@ import requests
 from bs4 import BeautifulSoup
 from flask import Flask, jsonify, render_template, request
 from pypdf import PdfReader
+from werkzeug.exceptions import HTTPException
 
 warnings.filterwarnings("ignore")
+
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO"),
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("ipo_pulse")
+
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
+REQUEST_TIMEOUT = 4.0 if IS_VERCEL else 10.0
+PAST_REQUEST_TIMEOUT = 5.0 if IS_VERCEL else 15.0
 
 LIVE_REPORT_URL = "https://www.investorgain.com/report/live-ipo-gmp/331/"
 SUB_REPORT_URL = "https://www.investorgain.com/report/ipo-subscription-live/333/"
@@ -40,10 +52,18 @@ LIVE_CACHE_TTL = 300  # 5 minutes cache
 PAST_CACHE_TTL = 600  # 10 minutes cache
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+# Vercel / serverless deployment bundles are read-only; only /tmp is writable.
+UPLOAD_DIR = "/tmp/ipo_pulse_uploads" if IS_VERCEL else os.path.join(BASE_DIR, "uploads")
+try:
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+except OSError as exc:
+    logger.warning("Could not create UPLOAD_DIR %s: %s (PDF uploads stay in-memory)", UPLOAD_DIR, exc)
 
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(24)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB RHP PDF limit
 
@@ -262,7 +282,7 @@ _STATUS_MAP = {
 def fetch_subscription_map():
     """Fetches exact QIB / NII / Retail subscription breakdown by IPO ~id from report 333."""
     try:
-        r = requests.get(SUB_REPORT_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        r = requests.get(SUB_REPORT_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             return {}
         rows = _extract_json_rows_from_report(r.text)
@@ -345,7 +365,7 @@ def fetch_exact_detail_gmp(detail_path: str):
         return None
     url = detail_path if detail_path.startswith("http") else (LIVE_BASE_URL + detail_path)
     try:
-        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             return None
         m = re.search(r"GMP\s+Today\s+is\s*₹?\s*(-?\d+(?:\.\d+)?)", r.text, re.I)
@@ -368,7 +388,7 @@ def fetch_live_ipos(force: bool = False):
         return LIVE_CACHE["ipos"], LIVE_CACHE["source"], None
 
     try:
-        r = requests.get(LIVE_REPORT_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=12)
+        r = requests.get(LIVE_REPORT_URL, headers={"User-Agent": "Mozilla/5.0"}, timeout=REQUEST_TIMEOUT)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
 
@@ -479,7 +499,7 @@ def fetch_past_ipos(year: str = "2026", force: bool = False):
 
     url = f"{PAST_REPORT_URL}?year={year}" if year != "2026" else PAST_REPORT_URL
     try:
-        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+        r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=PAST_REQUEST_TIMEOUT)
         if r.status_code != 200:
             raise RuntimeError(f"HTTP {r.status_code}")
         raw_rows = _extract_json_rows_from_report(r.text)
@@ -1363,6 +1383,35 @@ def summarize_rhp_pdf(pdf_bytes: bytes, filename: str):
 @app.route("/favicon.ico")
 def favicon():
     return "", 204
+
+
+@app.route("/api/health")
+def api_health():
+    return jsonify({
+        "status": "ok",
+        "service": "ipo-pulse",
+        "vercel": IS_VERCEL,
+        "live_cache_count": len(LIVE_CACHE["ipos"]),
+        "live_source": LIVE_CACHE["source"],
+    })
+
+
+@app.errorhandler(HTTPException)
+def handle_http_exception(exc: HTTPException):
+    if request.path.startswith("/api/"):
+        return jsonify({"error": exc.description, "code": exc.code}), exc.code
+    return exc
+
+
+@app.errorhandler(Exception)
+def handle_unexpected_exception(exc: Exception):
+    logger.exception("Unhandled error on %s %s: %s", request.method, request.path, exc)
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Internal server error. Check server logs for details."}), 500
+    return (
+        "<h2>Something went wrong</h2><p>The server hit an unexpected error. Please refresh and try again.</p>",
+        500,
+    )
 
 
 @app.route("/")
