@@ -8,7 +8,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="IPO Pulse">
     <title>IPO Pulse — RHP Summarizer &amp; IPO Premium Suite</title>
+    {% if inlined_css %}
+    <style>{{ inlined_css | safe }}</style>
+    {% else %}
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {% endif %}
 </head>
 <body data-theme="light">
     <!-- Sticky Header -->
@@ -548,6 +552,10 @@
 
     <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
+    {% if inlined_js %}
+    <script>{{ inlined_js | safe }}</script>
+    {% else %}
     <script src="{{ url_for('static', filename='app.js') }}"></script>
+    {% endif %}
 </body>
 </html>

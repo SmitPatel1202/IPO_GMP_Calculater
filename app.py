@@ -39,8 +39,8 @@ logging.basicConfig(
 logger = logging.getLogger("ipo_pulse")
 
 IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
-REQUEST_TIMEOUT = 4.0 if IS_VERCEL else 10.0
-PAST_REQUEST_TIMEOUT = 5.0 if IS_VERCEL else 15.0
+REQUEST_TIMEOUT = 3.5 if IS_VERCEL else 10.0
+PAST_REQUEST_TIMEOUT = 4.5 if IS_VERCEL else 15.0
 
 LIVE_REPORT_URL = "https://www.investorgain.com/report/live-ipo-gmp/331/"
 SUB_REPORT_URL = "https://www.investorgain.com/report/ipo-subscription-live/333/"
@@ -66,6 +66,23 @@ app = Flask(
 )
 app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(24)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024  # 50 MB RHP PDF limit
+
+
+def _load_asset_text(rel_path: str) -> str:
+    """Reads a static asset from static/ or public/static/ for bulletproof Vercel inlining."""
+    for base in (os.path.join(BASE_DIR, "static"), os.path.join(BASE_DIR, "public", "static")):
+        full = os.path.join(base, rel_path)
+        if os.path.exists(full):
+            try:
+                with open(full, "r", encoding="utf-8") as f:
+                    return f.read()
+            except OSError as exc:
+                logger.warning("Failed reading asset %s: %s", full, exc)
+    return ""
+
+
+INLINED_CSS = _load_asset_text("style.css") if IS_VERCEL else ""
+INLINED_JS = _load_asset_text("app.js") if IS_VERCEL else ""
 
 
 # ==============================================================================
@@ -1391,8 +1408,12 @@ def api_health():
         "status": "ok",
         "service": "ipo-pulse",
         "vercel": IS_VERCEL,
+        "css_loaded": bool(INLINED_CSS) if IS_VERCEL else os.path.exists(os.path.join(BASE_DIR, "static", "style.css")),
+        "js_loaded": bool(INLINED_JS) if IS_VERCEL else os.path.exists(os.path.join(BASE_DIR, "static", "app.js")),
+        "template_exists": os.path.exists(os.path.join(BASE_DIR, "templates", "index.html")),
         "live_cache_count": len(LIVE_CACHE["ipos"]),
         "live_source": LIVE_CACHE["source"],
+        "live_error": LIVE_CACHE["error"],
     })
 
 
@@ -1436,6 +1457,8 @@ def index():
         feed_source=source_label,
         feed_error=feed_error,
         registrar_links=REGISTRAR_LINKS,
+        inlined_css=INLINED_CSS,
+        inlined_js=INLINED_JS,
     )
 
 
