@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#0f62fe">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="IPO Pulse">
+    <title>IPO Pulse — RHP Summarizer &amp; IPO Premium Suite</title>
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body data-theme="light">
+    <!-- Sticky Header -->
+    <header class="navbar">
+        <div class="container nav-inner">
+            <a href="#top" class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                        <polyline points="17 6 23 6 23 12"></polyline>
+                    </svg>
+                </span>
+                <span class="brand-text">IPO <span class="brand-accent">Pulse</span></span>
+            </a>
+
+            <nav class="nav-links" aria-label="Sections">
+                <a href="#rhp-analyzer">RHP Summary</a>
+                <a href="#gmp-calculator">GMP Calculator</a>
+                <a href="#allotment-tools">Allotment Odds</a>
+                <a href="#ipo-tracker">IPO Tracker</a>
+            </nav>
+
+            <div class="nav-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="themeToggleBtn" aria-label="Toggle dark mode">
+                    <span id="themeToggleLabel">Dark Mode</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="top">
+        <!-- Hero & Drag-and-Drop RHP Upload (Client-Side PDF.js) -->
+        <section class="hero" id="rhp-analyzer">
+            <div class="container hero-grid">
+                <div class="hero-copy">
+                    <span class="eyebrow">IPO Premium Features · 100% HTML / CSS / JS</span>
+                    <h1>Upload an RHP PDF to summarize &amp; estimate listing GMP instantly.</h1>
+                    <p class="hero-sub">
+                        Runs right inside your browser with zero server required — summarize Mainboard &amp; SME prospectuses, match live or past IPO GMP (₹ &amp; %), compute lot profit, HNI funding cost, post-tax STCG/LTCG gains, family allotment odds, and track subscription demand.
+                    </p>
+                    <div class="hero-badges">
+                        <span class="pill-info">✓ In-Browser PDF Summarizer</span>
+                        <span class="pill-info">✓ Live &amp; Past GMP</span>
+                        <span class="pill-info">✓ Kostak / Sauda / Tax</span>
+                        <span class="pill-info">✓ Allotment Odds</span>
+                    </div>
+                </div>
+
+                <!-- Upload Card -->
+                <div class="upload-card">
+                    <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Upload RHP PDF">
+                        <div class="drop-icon" aria-hidden="true">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="12" y1="18" x2="12" y2="12"></line>
+                                <polyline points="9 15 12 12 15 15"></polyline>
+                            </svg>
+                        </div>
+                        <strong id="dropTitle">Drop your RHP / DRHP PDF here</strong>
+                        <span class="drop-sub" id="dropSub">or click to browse — analyzed privately in your browser</span>
+                        <input type="file" id="rhpFileInput" accept=".pdf" hidden>
+                    </div>
+
+                    <div class="upload-actions">
+                        <button type="button" class="btn btn-primary" id="browseRhpBtn">Upload RHP PDF</button>
+                        <button type="button" class="btn btn-outline" id="loadSampleBtn">Try Sample RHP</button>
+                    </div>
+
+                    <div class="upload-status" id="uploadStatus" hidden></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Extracted RHP Summary -->
+        <section class="section" id="summarySection" hidden>
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <div class="kicker-row">
+                            <span class="section-kicker">RHP Executive Summary</span>
+                            <span class="badge-chip" id="sumTypeBadge">Mainboard</span>
+                            <span class="badge-chip badge-muted" id="sumSourceBadge">Uploaded RHP</span>
+                        </div>
+                        <h2 id="sumCompanyName">Company Name</h2>
+                        <p class="section-desc" id="sumMetaLine">File details</p>
+                    </div>
+                    <div class="header-actions no-print">
+                        <button type="button" class="btn btn-outline btn-sm" id="copySummaryBtn">Copy Summary</button>
+                        <button type="button" class="btn btn-outline btn-sm" id="printSummaryBtn">Print / Save PDF</button>
+                        <button type="button" class="btn btn-outline btn-sm" id="clearSummaryBtn">Clear</button>
+                    </div>
+                </div>
+
+                <div class="kpi-row" id="sumKpiGrid"></div>
+
+                <!-- Auto-Estimated / Live GMP Card -->
+                <div class="panel est-gmp-panel" id="estGmpPanel" hidden>
+                    <div class="est-gmp-top">
+                        <div>
+                            <span class="section-kicker" id="estGmpKicker">Live / Estimated GMP</span>
+                            <div class="est-gmp-main">
+                                <strong id="estGmpRs">+₹0</strong>
+                                <span class="gain-badge strong" id="estGmpPct">+0.0%</span>
+                                <span class="est-gmp-listing">Est. Listing: <strong id="estGmpListing">—</strong></span>
+                            </div>
+                            <p class="est-gmp-range" id="estGmpRange">Indicative range: —</p>
+                        </div>
+                        <div class="est-gmp-score">
+                            <span class="score-label" id="estGmpScoreLbl">Fundamental Score</span>
+                            <strong id="estGmpScore">50/100</strong>
+                            <small id="estGmpConf">Confidence: Medium</small>
+                        </div>
+                    </div>
+                    <div class="factor-chips" id="estGmpFactors"></div>
+                    <p class="est-gmp-note" id="estGmpNote">
+                        Disclaimer: Grey Market Premium (GMP) is unofficial, unregulated data meant strictly for informational purposes.
+                    </p>
+                </div>
+
+                <div class="two-col">
+                    <div class="panel">
+                        <h3>Executive Highlights</h3>
+                        <ul class="clean-list" id="sumExecList"></ul>
+                    </div>
+                    <div class="panel">
+                        <h3>Business Overview</h3>
+                        <p class="body-copy" id="sumOverview"></p>
+                        <div class="meta-pairs" id="sumIntermediaries"></div>
+                    </div>
+                </div>
+
+                <div class="panel mt-1">
+                    <h3>Tentative IPO Timetable</h3>
+                    <div class="timeline-grid" id="sumDatesGrid"></div>
+                </div>
+
+                <div class="two-col mt-1">
+                    <div class="panel">
+                        <h3>Objects of the Issue</h3>
+                        <ul class="clean-list" id="sumObjectsList"></ul>
+                    </div>
+                    <div class="panel">
+                        <h3>Financial Snapshot</h3>
+                        <div id="sumFinancialsWrap"></div>
+                    </div>
+                </div>
+
+                <div class="two-col mt-1">
+                    <div class="panel panel-positive">
+                        <h3>Key Strengths</h3>
+                        <ul class="clean-list" id="sumStrengthsList"></ul>
+                    </div>
+                    <div class="panel panel-danger">
+                        <h3>Key Risk Factors (from RHP)</h3>
+                        <ul class="clean-list" id="sumRisksList"></ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- IPO Premium GMP, Kostak, HNI & Tax Calculator -->
+        <section class="section section-alt" id="gmp-calculator">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <span class="section-kicker">IPO Premium Calculator Suite</span>
+                        <h2>GMP, Listing Gain, Kostak, HNI &amp; Tax Calculator</h2>
+                        <p class="section-desc">
+                            Calculate exact listing price, gain %, profit per lot, Kostak/Subject-to-Sauda comparisons, HNI funding cost, and post-tax net gain.
+                        </p>
+                    </div>
+                    <div class="active-ipo-pill" id="calcActiveLabel">Carlsberg India</div>
+                </div>
+
+                <div class="calc-grid">
+                    <!-- Inputs -->
+                    <div class="panel">
+                        <div class="preset-row">
+                            <span class="preset-label">Category:</span>
+                            <button type="button" class="chip active" data-lots-preset="1">Retail (1 Lot)</button>
+                            <button type="button" class="chip" data-lots-preset="shni">sHNI (~₹2L+)</button>
+                            <button type="button" class="chip" data-lots-preset="bhni">bHNI (~₹10L+)</button>
+                            <button type="button" class="btn btn-outline btn-xs" id="autoEstimateBtn" style="margin-left:auto;">Estimate from RHP</button>
+                        </div>
+
+                        <div class="live-lookup-row">
+                            <input type="text" id="liveLookupInput" placeholder="Search LIVE or PAST IPO GMP (e.g. Carlsberg India, Supreet Chemicals, Svatantra Microfin)...">
+                            <button type="button" class="btn btn-primary btn-sm" id="liveLookupBtn">Fetch GMP</button>
+                        </div>
+
+                        <div class="lookup-result-card" id="lookupResultCard" hidden></div>
+
+                        <div class="input-grid">
+                            <div class="field">
+                                <label for="calcPrice">Upper Price Band (₹)</label>
+                                <input type="number" id="calcPrice" min="1" step="0.5" value="425">
+                            </div>
+                            <div class="field">
+                                <label for="calcLotSize">Lot Size (Shares)</label>
+                                <input type="number" id="calcLotSize" min="1" step="1" value="35">
+                            </div>
+                            <div class="field">
+                                <label for="calcLots">Number of Lots</label>
+                                <input type="number" id="calcLots" min="1" step="1" value="1">
+                            </div>
+                            <div class="field">
+                                <label for="calcGmp">IPO GMP (₹ / Share)</label>
+                                <input type="number" id="calcGmp" step="1" value="97">
+                            </div>
+                        </div>
+
+                        <div class="slider-wrap">
+                            <div class="slider-top">
+                                <span>Adjust GMP Slider</span>
+                                <span id="gmpSliderHint">−50% to +100%</span>
+                            </div>
+                            <input type="range" id="calcGmpSlider" min="-212" max="425" step="1" value="97">
+                        </div>
+
+                        <div class="input-grid">
+                            <div class="field">
+                                <label for="calcKostak">Kostak Rate (₹ / app)</label>
+                                <input type="number" id="calcKostak" min="0" step="50" value="0">
+                            </div>
+                            <div class="field">
+                                <label for="calcSauda">Subject to Sauda (₹ / app)</label>
+                                <input type="number" id="calcSauda" min="0" step="50" value="0">
+                            </div>
+                        </div>
+
+                        <!-- HNI Funding Toggle -->
+                        <div class="opt-box">
+                            <label class="toggle-row">
+                                <input type="checkbox" id="hniToggle">
+                                <span>Include HNI Funding / Interest Cost</span>
+                            </label>
+                            <div class="input-grid" id="hniFields" hidden>
+                                <div class="field">
+                                    <label for="hniRate">Interest Rate (% p.a.)</label>
+                                    <input type="number" id="hniRate" min="0" max="40" step="0.25" value="10.5">
+                                </div>
+                                <div class="field">
+                                    <label for="hniDays">Funding Days</label>
+                                    <input type="number" id="hniDays" min="1" max="30" step="1" value="7">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tax & Brokerage Toggle -->
+                        <div class="opt-box">
+                            <label class="toggle-row">
+                                <input type="checkbox" id="taxToggle" checked>
+                                <span>Estimate Tax (STCG/LTCG) &amp; STT / Brokerage</span>
+                            </label>
+                            <div class="input-grid" id="taxFields">
+                                <div class="field">
+                                    <label for="taxType">Tax Type</label>
+                                    <select id="taxType">
+                                        <option value="20" selected>STCG (20% — listing day)</option>
+                                        <option value="12.5">LTCG (12.5% — &gt;1 year)</option>
+                                        <option value="0">None (0%)</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label for="calcBrokerage">Brokerage (₹ flat)</label>
+                                    <input type="number" id="calcBrokerage" min="0" step="5" value="20">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Results -->
+                    <div class="panel">
+                        <div class="sentiment-header">
+                            <div>
+                                <span class="result-kicker">Estimated Listing Outcome</span>
+                                <div class="est-price-line">
+                                    <strong id="outListingPrice">₹522.00</strong>
+                                    <span class="gain-badge strong" id="outGainPct">+22.82%</span>
+                                </div>
+                            </div>
+                            <span class="sentiment-badge positive" id="outSentiment">Moderate Positive</span>
+                        </div>
+
+                        <div class="compare-bars">
+                            <div class="cbar-row">
+                                <span>Issue Price</span>
+                                <div class="cbar-track"><div class="cbar-fill bar-issue" id="barIssue" style="width: 81%;"></div></div>
+                                <strong id="lblBarIssue">₹425.00</strong>
+                            </div>
+                            <div class="cbar-row">
+                                <span>Est. Listing</span>
+                                <div class="cbar-track"><div class="cbar-fill bar-listing" id="barListing" style="width: 100%;"></div></div>
+                                <strong id="lblBarListing">₹522.00</strong>
+                            </div>
+                        </div>
+
+                        <div class="out-kpi-grid">
+                            <div class="out-kpi">
+                                <span>Total Investment</span>
+                                <strong id="outInvestment">₹14,875</strong>
+                                <small id="outShares">35 shares (1 lot)</small>
+                            </div>
+                            <div class="out-kpi">
+                                <span>Gross Profit / Loss</span>
+                                <strong id="outProfit" class="text-gain">+₹3,395</strong>
+                                <small id="outProfitLot">+₹3,395 / lot</small>
+                            </div>
+                            <div class="out-kpi">
+                                <span>Est. Charges &amp; Tax</span>
+                                <strong id="outChargesTax" class="text-loss">₹709</strong>
+                                <small id="outChargesDetail">STT+Brok ₹38 · Tax ₹671</small>
+                            </div>
+                            <div class="out-kpi">
+                                <span>Net Take-Home Profit</span>
+                                <strong id="outNetProfit" class="text-gain">+₹2,686</strong>
+                                <small id="outBreakeven">Break-even ₹426.09</small>
+                            </div>
+                        </div>
+
+                        <div class="kostak-bar" id="kostakBox">
+                            <div>
+                                <span>Kostak Rate</span>
+                                <strong id="outKostak">₹0</strong>
+                                <small>Regardless of allotment</small>
+                            </div>
+                            <div>
+                                <span>Subject to Sauda</span>
+                                <strong id="outSauda">₹0</strong>
+                                <small>Only if allotted</small>
+                            </div>
+                            <div>
+                                <span>Expected Advantage</span>
+                                <strong id="outKostakVerdict" class="text-gain">Moderate Positive</strong>
+                                <small id="outKostakDiff">Enter Kostak/Sauda to compare</small>
+                            </div>
+                        </div>
+
+                        <div class="scenario-wrap">
+                            <h4>Listing Gain Scenario Matrix</h4>
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Scenario</th>
+                                        <th>GMP (₹)</th>
+                                        <th>Listing Price</th>
+                                        <th>Gain %</th>
+                                        <th>Gross P&amp;L</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="scenarioTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Allotment Probability & Official Registrar Links -->
+        <section class="section" id="allotment-tools">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <span class="section-kicker">IPO Premium Allotment Tools</span>
+                        <h2>Multi-Account Family Allotment Odds &amp; Quick Status Links</h2>
+                        <p class="section-desc">
+                            Estimate your exact retail lottery odds across multiple unique family PAN accounts, and jump directly to official registrar allotment portals.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="panel">
+                        <h3>Family Allotment Probability Calculator</h3>
+                        <div class="input-grid">
+                            <div class="field">
+                                <label for="allotSub">Retail Subscription (x times)</label>
+                                <input type="number" id="allotSub" min="0.1" step="0.1" value="7.84">
+                            </div>
+                            <div class="field">
+                                <label for="allotApps">Unique Family PAN Accounts</label>
+                                <input type="number" id="allotApps" min="1" max="50" step="1" value="3">
+                            </div>
+                        </div>
+
+                        <div class="out-kpi-grid">
+                            <div class="out-kpi">
+                                <span>1 Account Chance</span>
+                                <strong id="outSingleChance">12.76%</strong>
+                                <small id="outOneInX">~1 in 7.8 apps</small>
+                            </div>
+                            <div class="out-kpi">
+                                <span>Chance of ≥1 Lot</span>
+                                <strong id="outFamilyChance" class="text-gain">33.61%</strong>
+                                <small id="outExpectedLots">Expected: 0.38 lots</small>
+                            </div>
+                        </div>
+
+                        <div class="cbar-track" style="height:12px;">
+                            <div class="cbar-fill bar-listing" id="allotBar" style="width: 34%;"></div>
+                        </div>
+                        <p class="formula-note" style="margin-top:0.8rem; margin-bottom:0;">
+                            Formula: <strong>1 − (1 − 1/S)<sup>N</sup></strong> where S = Retail subscription multiple and N = unique PAN applications (1 lot each).
+                        </p>
+                    </div>
+
+                    <div class="panel">
+                        <h3>Official Allotment Check Portals</h3>
+                        <p class="body-copy">Verify allotment directly on official SEBI-registered registrars and exchanges:</p>
+                        <div class="reg-links">
+                            <a href="https://ris.kfintech.com/ipostatus/" target="_blank" rel="noopener noreferrer" class="reg-link-card">
+                                <strong>KFin Technologies (KFintech)</strong><span>Check Status ↗</span>
+                            </a>
+                            <a href="https://in.mpms.mufg.com/Initial_Offer/public-issues.html" target="_blank" rel="noopener noreferrer" class="reg-link-card">
+                                <strong>Link Intime (MUFG Intime)</strong><span>Check Status ↗</span>
+                            </a>
+                            <a href="https://ipo.bigshareonline.com/ipo_status.html" target="_blank" rel="noopener noreferrer" class="reg-link-card">
+                                <strong>Bigshare Services</strong><span>Check Status ↗</span>
+                            </a>
+                            <a href="https://www.bseindia.com/investors/appli_check.aspx" target="_blank" rel="noopener noreferrer" class="reg-link-card">
+                                <strong>BSE India Allotment Check</strong><span>Check Status ↗</span>
+                            </a>
+                            <a href="https://www.nseindia.com/products/dynaContent/equities/ipos/ipo_login.jsp" target="_blank" rel="noopener noreferrer" class="reg-link-card">
+                                <strong>NSE India Bid Verification</strong><span>Check Status ↗</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Mainboard & SME IPO Tracker -->
+        <section class="section section-alt" id="ipo-tracker">
+            <div class="container">
+                <div class="section-header">
+                    <div>
+                        <span class="section-kicker" id="trackerFeedSource">Loading IPO data...</span>
+                        <h2>Mainboard &amp; SME IPOs</h2>
+                        <p class="section-desc">
+                            Filter by category, status, or watchlist — click <strong>Calculate</strong> on any IPO to load price, lot size, GMP, and subscription straight into the calculator.
+                        </p>
+                    </div>
+                    <div class="tracker-controls">
+                        <button type="button" class="btn btn-outline btn-xs" id="refreshLiveBtn">↻ Refresh Live</button>
+                        <input type="search" id="trackerSearch" class="search-sm" placeholder="Search IPO...">
+                        <select id="trackerStatusFilter" class="select-sm" aria-label="Filter by status">
+                            <option value="All">All Status</option>
+                            <option value="Open">Open</option>
+                            <option value="Upcoming">Upcoming</option>
+                            <option value="Closed">Closed</option>
+                            <option value="Listed">Listed</option>
+                        </select>
+                        <div class="tab-group" id="ipoTabs" role="tablist" aria-label="IPO category tabs">
+                            <button type="button" class="chip active" data-ipo-cat="All">All</button>
+                            <button type="button" class="chip" data-ipo-cat="Mainboard">Mainboard</button>
+                            <button type="button" class="chip" data-ipo-cat="SME">SME</button>
+                            <button type="button" class="chip" data-ipo-cat="Past">Past / Listed</button>
+                            <button type="button" class="chip" data-ipo-cat="Watchlist">★ Saved</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-card">
+                    <table class="data-table tracker-table">
+                        <thead>
+                            <tr>
+                                <th style="width:36px;"></th>
+                                <th>IPO Name</th>
+                                <th>Status</th>
+                                <th>Price Band</th>
+                                <th>GMP (₹ &amp; %)</th>
+                                <th>Est. / Actual Listing</th>
+                                <th>Lot Profit / LTP</th>
+                                <th>Subscription (Q / N / R)</th>
+                                <th>Dates</th>
+                                <th class="no-print">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ipoTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p class="disclaimer">
+                <strong>Disclaimer:</strong> Grey Market Premium (GMP), Kostak, Subject-to-Sauda, and model-estimated GMP values are unofficial, unregulated indicators provided strictly for educational and informational purposes. Always verify official terms inside the SEBI-filed RHP PDF and consult a SEBI-registered advisor before investing.
+            </p>
+            <div class="footer-meta">© 2026 IPO Pulse — Pure HTML / CSS / JS Edition (Optional Live Proxy)</div>
+        </div>
+    </footer>
+
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <!-- PDF.js for 100% browser-side RHP PDF reading (no Python required!) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+    <script src="./app.js" defer></script>
+</body>
+</html>
